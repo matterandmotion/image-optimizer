@@ -4,6 +4,8 @@ Resize, compress and convert images for websites, in the browser. Files are proc
 
 **https://image-optimizer.matterandmotion.studio**
 
+To have a coding agent do this for you in a website project, use [wivo](https://github.com/matterandmotion/wivo). It's a command-line tool and agent skill with the same engines and settings as this site, so your agent makes the same files and markup.
+
 ## Using it
 
 Drop images or folders on the page, choose files, or paste. They're listed, and nothing is made until you press **Optimize**. Pick an output first:
