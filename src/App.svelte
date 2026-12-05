@@ -11,6 +11,7 @@
   import { copy, MASTER_WIDTHS, MODES, QUALITIES, ROLES } from './ui/options'
   import Segmented from './ui/Segmented.svelte'
   import Select from './ui/Select.svelte'
+  import SourceLink from './ui/SourceLink.svelte'
 
   const app = new App()
   const offline = new Offline()
@@ -354,17 +355,20 @@
     <p>
       Files are processed on this device and never uploaded.{offline.ready ? ' Works offline.' : ''}
     </p>
-    {#if offline.update}
-      <p>
-        A new version is ready.
-        <button
-          type="button"
-          class="font-medium text-neutral-900 hover:underline dark:text-neutral-100"
-          onclick={() => offline.apply()}
-          >{app.items.length ? 'Reload (clears the list)' : 'Reload'}</button
-        >
-      </p>
-    {/if}
+    <div class="flex flex-wrap gap-x-6 gap-y-1">
+      {#if offline.update}
+        <p>
+          A new version is ready.
+          <button
+            type="button"
+            class="font-medium text-neutral-900 hover:underline dark:text-neutral-100"
+            onclick={() => offline.apply()}
+            >{app.items.length ? 'Reload (clears the list)' : 'Reload'}</button
+          >
+        </p>
+      {/if}
+      <SourceLink />
+    </div>
   </footer>
 </div>
 
