@@ -15,7 +15,10 @@ export interface PlanSettings {
   mode: Mode
   role: Role
   quality: QualityLevel
-  /** Longest width for `master` mode. */
+  /**
+   * Size limit for `master` mode: the longest side of a photo, the width of a graphic.
+   * (Named for the width it limited first; it stays so saved settings keep working.)
+   */
   masterWidth: number
 }
 
@@ -44,6 +47,17 @@ export const QUALITY: Record<QualityLevel, { jpeg: number; webp: number; avif: n
 export const MASTER_QUALITY = { jpeg: 90 }
 
 /**
+ * The width at which a photo's longest side is `limit`, or `limit` for a landscape or square one.
+ * A page has to fit a tall photo within the screen's height, so it's usually shown much narrower
+ * than a wide one: limiting its width alone would make sizes that are never used.
+ */
+export function longSideWidth(source: { width: number; height: number }, limit: number): number {
+  if (source.height <= source.width) return limit
+  // Rounded down, so the height never goes over the limit. The epsilon absorbs float error.
+  return Math.max(1, Math.floor((limit * source.width) / source.height + 1e-9))
+}
+
+/**
  * Widths to produce for a source, never upscaling. If the source falls between two widths,
  * its own width is added, unless it is within 15% of the largest kept width.
  */
@@ -57,12 +71,19 @@ export function planWidths(sourceWidth: number, widths: readonly number[]): numb
   return kept
 }
 
+/**
+ * The files to make for a source. Photos in a CMS master or a hero set are limited on their
+ * longest side ({@link longSideWidth}). Content and card photos sit in columns and grids, where the
+ * column sets the width, and graphics need their width to keep text readable, so those are
+ * limited by width alone.
+ */
 export function planVariants(
-  source: { width: number; hasAlpha: boolean },
+  source: { width: number; height: number; hasAlpha: boolean },
   s: PlanSettings,
 ): VariantSpec[] {
   if (s.mode === 'master') {
-    const width = Math.min(source.width, s.masterWidth)
+    const limit = s.role === 'graphic' ? s.masterWidth : longSideWidth(source, s.masterWidth)
+    const width = Math.min(source.width, limit)
     // PNG keeps transparency and every CMS accepts it; photos go to high-quality JPEG.
     return source.hasAlpha || s.role === 'graphic'
       ? [{ width, format: 'png', quality: 100 }]
@@ -70,7 +91,9 @@ export function planVariants(
   }
 
   const q = QUALITY[s.quality]
-  return planWidths(source.width, ROLE_WIDTHS[s.role]).flatMap((width): VariantSpec[] => {
+  const widths = ROLE_WIDTHS[s.role]
+  const largest = s.role === 'hero' ? longSideWidth(source, Math.max(...widths)) : Infinity
+  return planWidths(Math.min(source.width, largest), widths).flatMap((width): VariantSpec[] => {
     if (s.role === 'graphic')
       return [
         { width, format: 'webp', quality: 100, lossless: true },
