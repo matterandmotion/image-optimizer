@@ -4,6 +4,7 @@ import encodeAvif, { init as initAvif } from '@jsquash/avif/encode.js'
 import Vips from 'wasm-vips'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { AvifEncoder, VariantSpec } from './types'
+import { DEFAULT_SETTINGS, planVariants } from '../lib/plan'
 import { chooseShrink, probe, processImage, rgbaToPng } from './vips-pipeline'
 
 // Test images are made with libvips' built-in profiles, so no binary fixtures are needed.
@@ -213,6 +214,32 @@ describe('sizing', () => {
     const out = await one(buf, { width: 1600, format: 'webp', quality: 80 })
     expect([out.width, out.height]).toEqual([300, 100])
   })
+
+  it('keeps tall photos within the limit on their longest side, even shrunk on load', async () => {
+    for (const [width, height] of [
+      [3024, 4032],
+      [4000, 6000],
+      [2268, 4032],
+      [2999, 4501],
+    ]) {
+      const source = vips.Image.black(width, height, { bands: 3 }).copy({ interpretation: 'srgb' })
+      // As stored by a phone: sideways, with an EXIF rotation.
+      const sideways = source.rot('d270').copy()
+      sideways.setInt('orientation', 6)
+      for (const buf of [source.writeToBuffer('.jpg'), sideways.writeToBuffer('.jpg')]) {
+        const info = probe(vips, buf)
+        const specs = [
+          ...planVariants(info, DEFAULT_SETTINGS),
+          ...planVariants(info, { ...DEFAULT_SETTINGS, mode: 'responsive', role: 'hero' }),
+        ].filter((s) => s.format === 'jpeg')
+        const tallest = Math.max(
+          ...(await processImage(vips, avif, buf, specs)).map((o) => o.height),
+        )
+        expect(tallest, `${width} × ${height}`).toBeGreaterThanOrEqual(2558)
+        expect(tallest, `${width} × ${height}`).toBeLessThanOrEqual(2560)
+      }
+    }
+  }, 60_000)
 
   it('renders each width once and returns variants in request order', async () => {
     const buf = patches(800, 200).writeToBuffer('.jpg', { Q: 90 })
