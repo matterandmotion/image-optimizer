@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_SETTINGS, planVariants, planWidths, ROLE_WIDTHS } from './plan'
+import { DEFAULT_SETTINGS, longSideWidth, planVariants, planWidths, ROLE_WIDTHS } from './plan'
 
 describe('planWidths', () => {
   const content = ROLE_WIDTHS.content // 400, 800, 1200, 1600
@@ -23,8 +23,22 @@ describe('planWidths', () => {
   })
 })
 
+describe('longSideWidth', () => {
+  it('is the limit for landscape and square sources', () => {
+    expect(longSideWidth({ width: 6000, height: 4000 }, 2560)).toBe(2560)
+    expect(longSideWidth({ width: 3000, height: 3000 }, 2560)).toBe(2560)
+  })
+
+  it('is the width at which a tall source is the limit high, never over it', () => {
+    expect(longSideWidth({ width: 3024, height: 4032 }, 2560)).toBe(1920) // 1920 × 2560
+    expect(longSideWidth({ width: 4000, height: 6000 }, 2560)).toBe(1706) // 1706 × 2559
+    expect(longSideWidth({ width: 1000, height: 1_000_000 }, 2560)).toBe(2)
+    expect(longSideWidth({ width: 10, height: 1_000_000 }, 2560)).toBe(1)
+  })
+})
+
 describe('planVariants', () => {
-  const photo = { width: 4000, hasAlpha: false }
+  const photo = { width: 4000, height: 3000, hasAlpha: false }
   const responsive = { ...DEFAULT_SETTINGS, mode: 'responsive' } as const
 
   it('responsive photo: AVIF + JPEG at each width', () => {
@@ -42,12 +56,18 @@ describe('planVariants', () => {
   })
 
   it('transparent photo falls back to WebP instead of JPEG', () => {
-    const v = planVariants({ width: 1000, hasAlpha: true }, { ...responsive, role: 'card' })
+    const v = planVariants(
+      { width: 1000, height: 750, hasAlpha: true },
+      { ...responsive, role: 'card' },
+    )
     expect(v.map((x) => x.format)).toEqual(['avif', 'webp', 'avif', 'webp'])
   })
 
   it('graphics: lossless WebP + PNG', () => {
-    const v = planVariants({ width: 2400, hasAlpha: true }, { ...responsive, role: 'graphic' })
+    const v = planVariants(
+      { width: 2400, height: 1600, hasAlpha: true },
+      { ...responsive, role: 'graphic' },
+    )
     expect(v).toEqual([
       { width: 800, format: 'webp', quality: 100, lossless: true },
       { width: 800, format: 'png', quality: 100 },
@@ -60,12 +80,61 @@ describe('planVariants', () => {
     expect(planVariants(photo, DEFAULT_SETTINGS)).toEqual([
       { width: 2560, format: 'jpeg', quality: 90 },
     ])
-    expect(planVariants({ width: 1800, hasAlpha: false }, DEFAULT_SETTINGS)[0].width).toBe(1800)
+    expect(
+      planVariants({ width: 1800, height: 1200, hasAlpha: false }, DEFAULT_SETTINGS)[0].width,
+    ).toBe(1800)
   })
 
   it('master: PNG for transparency', () => {
-    expect(planVariants({ width: 900, hasAlpha: true }, DEFAULT_SETTINGS)).toEqual([
+    expect(planVariants({ width: 900, height: 600, hasAlpha: true }, DEFAULT_SETTINGS)).toEqual([
       { width: 900, format: 'png', quality: 100 },
     ])
+  })
+
+  describe('tall photos', () => {
+    const portrait = { width: 4000, height: 6000, hasAlpha: false }
+    const phone = { width: 3024, height: 4032, hasAlpha: false }
+    const widths = (v: { width: number }[]) => [...new Set(v.map((x) => x.width))]
+
+    it('master: limited on the longest side', () => {
+      expect(planVariants(phone, DEFAULT_SETTINGS)).toEqual([
+        { width: 1920, format: 'jpeg', quality: 90 },
+      ])
+      expect(planVariants(portrait, { ...DEFAULT_SETTINGS, masterWidth: 3840 })[0].width).toBe(2560)
+      // Already within the limit: kept as it is.
+      expect(
+        planVariants({ width: 1200, height: 1800, hasAlpha: false }, DEFAULT_SETTINGS)[0].width,
+      ).toBe(1200)
+    })
+
+    it('master: a transparent photo is limited the same way, as PNG', () => {
+      expect(planVariants({ ...portrait, hasAlpha: true }, DEFAULT_SETTINGS)).toEqual([
+        { width: 1706, format: 'png', quality: 100 },
+      ])
+    })
+
+    it('master: graphics keep the width limit, so tall screenshots stay readable', () => {
+      const graphic = { ...DEFAULT_SETTINGS, role: 'graphic' } as const
+      expect(planVariants({ width: 1200, height: 6000, hasAlpha: false }, graphic)[0].width).toBe(
+        1200,
+      )
+      expect(planVariants({ width: 3000, height: 9000, hasAlpha: false }, graphic)[0].width).toBe(
+        2560,
+      )
+    })
+
+    it('hero: widths stop where the height reaches 2560, adding that width', () => {
+      const hero = { ...responsive, role: 'hero' } as const
+      expect(widths(planVariants(portrait, hero))).toEqual([640, 960, 1280, 1706])
+      expect(widths(planVariants(phone, hero))).toEqual([640, 960, 1280, 1920])
+      expect(widths(planVariants({ width: 6000, height: 4000, hasAlpha: false }, hero))).toEqual(
+        ROLE_WIDTHS.hero,
+      )
+    })
+
+    it('content, card and graphic: limited by width as before', () => {
+      for (const role of ['content', 'card', 'graphic'] as const)
+        expect(widths(planVariants(portrait, { ...responsive, role }))).toEqual(ROLE_WIDTHS[role])
+    })
   })
 })

@@ -79,13 +79,15 @@
 
   function describe(s: PlanSettings): string {
     if (s.mode === 'master')
-      return `One file per image, up to ${s.masterWidth} px wide: high-quality JPEG for photos, PNG for graphics and transparent images. For a CMS or site builder that makes its own sizes.`
+      return `One file per image, for a CMS or site builder that makes its own sizes. Photos: high-quality JPEG (PNG if transparent), up to ${s.masterWidth} px on the longest side. Graphics and screenshots: PNG, up to ${s.masterWidth} px wide.`
     const set = (role: Role, format: string) =>
       `${formatList(ROLE_WIDTHS[role])} px versions as ${format}`
     const graphics = set('graphic', 'lossless WebP with a PNG fallback')
+    // Tall hero photos stop where their height reaches the largest width (see planVariants).
+    const tall = s.role === 'hero' ? `, no taller than ${Math.max(...ROLE_WIDTHS.hero)} px` : ''
     return s.role === 'graphic'
       ? `${graphics}. Never larger than the original.`
-      : `Photos: ${set(s.role, 'AVIF with a JPEG fallback')}. Graphics and screenshots: ${graphics}. Never larger than the original.`
+      : `Photos: ${set(s.role, 'AVIF with a JPEG fallback')}${tall}. Graphics and screenshots: ${graphics}. Never larger than the original.`
   }
 
   async function copyAll() {
@@ -242,7 +244,7 @@
           />
         {:else}
           <Select
-            label="Max width"
+            label="Max size"
             value={app.settings.masterWidth}
             options={MASTER_WIDTHS}
             disabled={optimizing}

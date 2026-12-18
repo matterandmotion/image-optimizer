@@ -10,7 +10,7 @@ To have a coding agent do this for you in a website project, use [wivo](https://
 
 Drop images or folders on the page, choose files, or paste. They're listed, and nothing is made until you press **Optimize**. Pick an output first:
 
-- **CMS master** (the default): one high-quality file per image, no wider than a maximum width. For a CMS or site builder that makes its own sizes (Wagtail, Payload, Webflow, Framer, …), so the stored original isn't needlessly large.
+- **CMS master** (the default): one high-quality file per image, no larger than a maximum size. For a CMS or site builder that makes its own sizes (Wagtail, Payload, Webflow, Framer, …), so the stored original isn't needlessly large.
 - **Responsive set**: several widths of each image in modern formats, plus `<picture>` markup to paste into your site. For sites you build yourself.
 
 The settings are locked while images are being optimized; _Stop_ ends the run. Changing a setting afterwards doesn't run anything: press Optimize again. If you switch back to settings an image was already optimized with, its files come back without another run.
@@ -31,6 +31,7 @@ Each image has a role, which decides its widths and the `sizes` attribute in the
 | Graphic | 800, 1600                  | `(min-width: 800px) 800px, 100vw`                           |
 
 - **Images are never enlarged.** Widths larger than the original are dropped. If the original falls between two widths, its own width is added, unless it's within 15% of the largest one kept.
+- **Tall hero photos stop at 2560 px high.** A page has to fit a tall photo within the screen, so it's rarely shown as wide as a landscape one. Its widths stop where the height reaches 2560 px, and that width is added: a 4000 × 6000 photo gets 640, 960, 1280 and 1706 px. Content and card photos keep every width, because the column or grid sets their width.
 - **Photos** become AVIF with a JPEG fallback, or a WebP fallback if they're transparent. Quality is Lower, Balanced or Higher.
 - **Graphics** (logos, screenshots, flat illustrations) become lossless WebP with a PNG fallback. PNG, WebP and other non-JPEG files are checked for this automatically; JPEGs are treated as photos. You can change any row's role.
 - **Markup.** Open a row to see its `<picture>` element.
@@ -43,7 +44,10 @@ Each image has a role, which decides its widths and the `sizes` attribute in the
 
 ### CMS master
 
-One file per image, up to 1920, 2560 or 3840 px wide: JPEG at quality 90 for photos (high, because a CMS re-encodes its own sizes), PNG for graphics and transparent images.
+One file per image, up to a maximum size of 1920, 2560 or 3840 px: JPEG at quality 90 for photos (high, because a CMS re-encodes its own sizes), PNG for graphics and transparent images.
+
+- **Photos** are limited on their longest side. A tall photo is rarely shown taller than the screen, so a phone's 3024 × 4032 portrait becomes 1920 × 2560, not 2560 × 3413.
+- **Graphics** are limited on their width, so tall screenshots and infographics stay readable.
 
 ### Every image
 
